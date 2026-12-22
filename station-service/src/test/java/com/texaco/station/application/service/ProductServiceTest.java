@@ -4,14 +4,12 @@ package com.texaco.station.application.service;
 import com.texaco.station.application.exception.ProductNotFoundException;
 import com.texaco.station.domain.model.Product;
 import com.texaco.station.domain.repository.ProductRepository;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
-
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.InOrder;
@@ -860,4 +858,196 @@ class ProductServiceTest {
 
         verify(productRepository, never()).save(any());
     }
+
+
+// ==========================================
+// GROUP 8: FIND LOW STOCK
+// ==========================================
+
+    @Test
+    void shouldReturnOnlyProductsWithLowStock() {
+        // Arrange
+        Product belowMinimum = new Product(
+                "Aceite",
+                new BigDecimal("25000"),
+                3,
+                5
+        );
+
+        Product atMinimum = new Product(
+                "Filtro",
+                new BigDecimal("35000"),
+                5,
+                5
+        );
+
+        Product aboveMinimum = new Product(
+                "Refrigerante",
+                new BigDecimal("18000"),
+                12,
+                5
+        );
+
+        Product outOfStock = new Product(
+                "Lubricante",
+                new BigDecimal("45000"),
+                0,
+                2
+        );
+
+        List<Product> products = List.of(
+                belowMinimum,
+                atMinimum,
+                aboveMinimum,
+                outOfStock
+        );
+
+        List<Product> expectedProducts = List.of(
+                belowMinimum,
+                atMinimum,
+                outOfStock
+        );
+
+        when(productRepository.findAll())
+                .thenReturn(products);
+
+        // Act
+        List<Product> result =
+                productService.findLowStockProducts();
+
+        // Assert
+        assertAll(
+                () -> assertNotNull(result),
+                () -> assertEquals(
+                        expectedProducts.size(),
+                        result.size()
+                ),
+                () -> assertTrue(
+                        result.containsAll(expectedProducts)
+                ),
+                () -> assertFalse(
+                        result.contains(aboveMinimum)
+                ),
+                () -> assertEquals(3, belowMinimum.getStock()),
+                () -> assertEquals(5, atMinimum.getStock()),
+                () -> assertEquals(12, aboveMinimum.getStock()),
+                () -> assertEquals(0, outOfStock.getStock())
+        );
+
+        verify(productRepository, times(1)).findAll();
+
+        verify(productRepository, never()).save(any());
+
+        verify(productRepository, never()).deleteById(any());
+    }
+
+    @ParameterizedTest(
+            name = "Stock: {0}, minimum: {1}, included: {2}"
+    )
+    @MethodSource("lowStockBoundaryArguments")
+    void shouldFilterProductsAccordingToMinimumStock(
+            int stock,
+            int minimumStock,
+            boolean expectedIncluded
+    ) {
+        // Arrange
+        Product product = new Product(
+                "Aceite",
+                new BigDecimal("25000"),
+                stock,
+                minimumStock
+        );
+
+        when(productRepository.findAll())
+                .thenReturn(List.of(product));
+
+        List<Product> expectedProducts = expectedIncluded
+                ? List.of(product)
+                : List.of();
+
+        // Act
+        List<Product> result =
+                productService.findLowStockProducts();
+
+        // Assert
+        assertAll(
+                () -> assertNotNull(result),
+                () -> assertEquals(expectedProducts, result),
+                () -> assertEquals(stock, product.getStock())
+        );
+
+        verify(productRepository, times(1)).findAll();
+
+        verify(productRepository, never()).save(any());
+
+        verify(productRepository, never()).deleteById(any());
+    }
+
+    private static Stream<Arguments> lowStockBoundaryArguments() {
+        return Stream.of(
+                Arguments.of(4, 5, true),
+                Arguments.of(5, 5, true),
+                Arguments.of(6, 5, false),
+                Arguments.of(0, 0, true)
+        );
+    }
+
+    @Test
+    void shouldReturnEmptyListWhenAllProductsHaveSufficientStock() {
+        // Arrange
+        Product firstProduct = new Product(
+                "Aceite",
+                new BigDecimal("25000"),
+                20,
+                5
+        );
+
+        Product secondProduct = new Product(
+                "Filtro",
+                new BigDecimal("35000"),
+                10,
+                2
+        );
+
+        when(productRepository.findAll())
+                .thenReturn(
+                        List.of(firstProduct, secondProduct)
+                );
+
+        // Act
+        List<Product> result =
+                productService.findLowStockProducts();
+
+        // Assert
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
+
+        verify(productRepository, times(1)).findAll();
+
+        verify(productRepository, never()).save(any());
+
+        verify(productRepository, never()).deleteById(any());
+    }
+
+    @Test
+    void shouldReturnEmptyLowStockListWhenRepositoryIsEmpty() {
+        // Arrange
+        when(productRepository.findAll())
+                .thenReturn(List.of());
+
+        // Act
+        List<Product> result =
+                productService.findLowStockProducts();
+
+        // Assert
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
+
+        verify(productRepository, times(1)).findAll();
+
+        verify(productRepository, never()).save(any());
+
+        verify(productRepository, never()).deleteById(any());
+    }
+
 }
