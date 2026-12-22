@@ -4,13 +4,17 @@ package com.texaco.station.application.service;
 import com.texaco.station.application.exception.ProductNotFoundException;
 import com.texaco.station.domain.model.Product;
 import com.texaco.station.domain.repository.ProductRepository;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -437,5 +441,423 @@ class ProductServiceTest {
         );
 
         verifyNoInteractions(productRepository);
+    }
+
+    // ==========================================
+    // GROUP 6: INCREASE STOCK
+    // ==========================================
+
+    @Test
+    void shouldIncreaseStockAndSaveUpdatedProduct() {
+        // Arrange
+        Product product = new Product(
+                "Aceite",
+                new BigDecimal("25000"),
+                20,
+                5
+        );
+
+        UUID productId = product.getId();
+
+        when(productRepository.findById(productId))
+                .thenReturn(Optional.of(product));
+
+        when(productRepository.save(any(Product.class)))
+                .thenAnswer(invocation -> {
+                    Product productToSave =
+                            invocation.getArgument(0);
+
+                    assertSame(product, productToSave);
+                    assertEquals(30, productToSave.getStock());
+
+                    return productToSave;
+                });
+
+        // Act
+        productService.increaseStock(productId, 10);
+
+        // Assert
+        assertAll(
+                () -> assertEquals(30, product.getStock()),
+                () -> assertEquals(productId, product.getId())
+        );
+
+        verify(productRepository, times(1))
+                .findById(productId);
+
+        verify(productRepository, times(1))
+                .save(any());
+
+        InOrder inOrder = inOrder(productRepository);
+
+        inOrder.verify(productRepository)
+                .findById(productId);
+
+        inOrder.verify(productRepository)
+                .save(product);
+    }
+
+    @ParameterizedTest(name = "Invalid quantity: {0}")
+    @ValueSource(ints = {0, -1})
+    void shouldNotSaveProductWhenIncreaseQuantityIsInvalid(
+            int quantity
+    ) {
+        // Arrange
+        Product product = new Product(
+                "Aceite",
+                new BigDecimal("25000"),
+                20,
+                5
+        );
+
+        UUID productId = product.getId();
+
+        when(productRepository.findById(productId))
+                .thenReturn(Optional.of(product));
+
+        // Act & Assert
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> productService.increaseStock(
+                        productId,
+                        quantity
+                )
+        );
+
+        assertEquals(20, product.getStock());
+
+        verify(productRepository, times(1))
+                .findById(productId);
+
+        verify(productRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldNotSaveWhenIncreasingStockOfMissingProduct() {
+        // Arrange
+        UUID unknownId = UUID.randomUUID();
+
+        when(productRepository.findById(unknownId))
+                .thenReturn(Optional.empty());
+
+        // Act & Assert
+        assertThrows(
+                ProductNotFoundException.class,
+                () -> productService.increaseStock(
+                        unknownId,
+                        10
+                )
+        );
+
+        verify(productRepository, times(1))
+                .findById(unknownId);
+
+        verify(productRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldNotSaveProductWhenStockIncreaseOverflows() {
+        // Arrange
+        Product product = new Product(
+                "Aceite",
+                new BigDecimal("25000"),
+                Integer.MAX_VALUE,
+                5
+        );
+
+        UUID productId = product.getId();
+
+        when(productRepository.findById(productId))
+                .thenReturn(Optional.of(product));
+
+        // Act & Assert
+        assertThrows(
+                ArithmeticException.class,
+                () -> productService.increaseStock(
+                        productId,
+                        1
+                )
+        );
+
+        assertEquals(
+                Integer.MAX_VALUE,
+                product.getStock()
+        );
+
+        verify(productRepository, times(1))
+                .findById(productId);
+
+        verify(productRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldRejectNullIdWhenIncreasingStock() {
+        // Act & Assert
+        assertThrows(
+                NullPointerException.class,
+                () -> productService.increaseStock(null, 10)
+        );
+
+        verifyNoInteractions(productRepository);
+    }
+
+    @Test
+    void shouldPropagateRepositoryFailureWithoutSaving() {
+        // Arrange
+        UUID productId = UUID.randomUUID();
+
+        IllegalStateException repositoryFailure =
+                new IllegalStateException(
+                        "Repository unavailable"
+                );
+
+        when(productRepository.findById(productId))
+                .thenThrow(repositoryFailure);
+
+        // Act
+        IllegalStateException exception = assertThrows(
+                IllegalStateException.class,
+                () -> productService.increaseStock(
+                        productId,
+                        10
+                )
+        );
+
+        // Assert
+        assertSame(repositoryFailure, exception);
+
+        verify(productRepository, times(1))
+                .findById(productId);
+
+        verify(productRepository, never()).save(any());
+    }
+
+    // ==========================================
+    // GROUP 7: DECREASE STOCK
+    // ==========================================
+
+    @ParameterizedTest(
+            name = "Decrease by {0}, expected stock: {1}"
+    )
+    @MethodSource("validStockDecreaseArguments")
+    void shouldDecreaseStockAndSaveUpdatedProduct(
+            int quantity,
+            int expectedStock
+    ) {
+        // Arrange
+        Product product = new Product(
+                "Aceite",
+                new BigDecimal("25000"),
+                20,
+                5
+        );
+
+        UUID productId = product.getId();
+
+        when(productRepository.findById(productId))
+                .thenReturn(Optional.of(product));
+
+        when(productRepository.save(any(Product.class)))
+                .thenAnswer(invocation -> {
+                    Product productToSave =
+                            invocation.getArgument(0);
+
+                    assertSame(product, productToSave);
+                    assertEquals(
+                            expectedStock,
+                            productToSave.getStock()
+                    );
+
+                    return productToSave;
+                });
+
+        // Act
+        productService.decreaseStock(productId, quantity);
+
+        // Assert
+        assertAll(
+                () -> assertEquals(
+                        expectedStock,
+                        product.getStock()
+                ),
+                () -> assertEquals(productId, product.getId())
+        );
+
+        verify(productRepository, times(1))
+                .findById(productId);
+
+        verify(productRepository, times(1))
+                .save(any());
+
+        InOrder inOrder = inOrder(productRepository);
+
+        inOrder.verify(productRepository)
+                .findById(productId);
+
+        inOrder.verify(productRepository)
+                .save(product);
+    }
+
+    private static Stream<Arguments> validStockDecreaseArguments() {
+        return Stream.of(
+                Arguments.of(5, 15),
+                Arguments.of(19, 1),
+                Arguments.of(20, 0)
+        );
+    }
+
+    @ParameterizedTest(name = "Invalid decrease quantity: {0}")
+    @ValueSource(ints = {0, -1})
+    void shouldNotSaveProductWhenDecreaseQuantityIsInvalid(
+            int quantity
+    ) {
+        // Arrange
+        Product product = new Product(
+                "Aceite",
+                new BigDecimal("25000"),
+                20,
+                5
+        );
+
+        UUID productId = product.getId();
+
+        when(productRepository.findById(productId))
+                .thenReturn(Optional.of(product));
+
+        // Act & Assert
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> productService.decreaseStock(
+                        productId,
+                        quantity
+                )
+        );
+
+        assertEquals(20, product.getStock());
+
+        verify(productRepository, times(1))
+                .findById(productId);
+
+        verify(productRepository, never()).save(any());
+    }
+
+    @ParameterizedTest(
+            name = "Initial stock: {0}, requested quantity: {1}"
+    )
+    @MethodSource("insufficientStockArguments")
+    void shouldNotSaveProductWhenStockIsInsufficient(
+            int initialStock,
+            int quantity
+    ) {
+        // Arrange
+        Product product = new Product(
+                "Aceite",
+                new BigDecimal("25000"),
+                initialStock,
+                5
+        );
+
+        UUID productId = product.getId();
+
+        when(productRepository.findById(productId))
+                .thenReturn(Optional.of(product));
+
+        // Act
+        IllegalStateException exception = assertThrows(
+                IllegalStateException.class,
+                () -> productService.decreaseStock(
+                        productId,
+                        quantity
+                )
+        );
+
+        // Assert
+        assertAll(
+                () -> assertEquals(
+                        "Insufficient stock",
+                        exception.getMessage()
+                ),
+                () -> assertEquals(
+                        initialStock,
+                        product.getStock()
+                )
+        );
+
+        verify(productRepository, times(1))
+                .findById(productId);
+
+        verify(productRepository, never()).save(any());
+    }
+
+    private static Stream<Arguments> insufficientStockArguments() {
+        return Stream.of(
+                Arguments.of(20, 21),
+                Arguments.of(0, 1)
+        );
+    }
+
+    @Test
+    void shouldNotSaveWhenDecreasingStockOfMissingProduct() {
+        // Arrange
+        UUID unknownId = UUID.randomUUID();
+
+        when(productRepository.findById(unknownId))
+                .thenReturn(Optional.empty());
+
+        // Act & Assert
+        assertThrows(
+                ProductNotFoundException.class,
+                () -> productService.decreaseStock(
+                        unknownId,
+                        5
+                )
+        );
+
+        verify(productRepository, times(1))
+                .findById(unknownId);
+
+        verify(productRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldRejectNullIdWhenDecreasingStock() {
+        // Act & Assert
+        assertThrows(
+                NullPointerException.class,
+                () -> productService.decreaseStock(null, 5)
+        );
+
+        verifyNoInteractions(productRepository);
+    }
+
+    @Test
+    void shouldPropagateRepositoryFailureWhenDecreasingStock() {
+        // Arrange
+        UUID productId = UUID.randomUUID();
+
+        IllegalStateException repositoryFailure =
+                new IllegalStateException(
+                        "Repository unavailable"
+                );
+
+        when(productRepository.findById(productId))
+                .thenThrow(repositoryFailure);
+
+        // Act
+        IllegalStateException exception = assertThrows(
+                IllegalStateException.class,
+                () -> productService.decreaseStock(
+                        productId,
+                        5
+                )
+        );
+
+        // Assert
+        assertSame(repositoryFailure, exception);
+
+        verify(productRepository, times(1))
+                .findById(productId);
+
+        verify(productRepository, never()).save(any());
     }
 }
