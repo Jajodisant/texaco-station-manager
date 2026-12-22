@@ -21,7 +21,7 @@ The project is structured to evolve toward a production-style service station pl
 - Register, list, find, and remove products.
 - Increase and decrease stock with quantity and availability checks.
 - Identify products at or below their configured minimum stock.
-- Run unit tests for the domain model and in-memory persistence adapter.
+- Run unit tests for the domain model, product application service, and in-memory persistence adapter.
 
 ### Architecture at a glance
 
@@ -81,6 +81,7 @@ To run the sample workflow, open the Maven project in IntelliJ IDEA and run `com
         │   ├── domain/             # Product rules and repository contract
         │   └── infrastructure/     # In-memory repository adapter
         └── test/java/com/texaco/station/
+            ├── application/        # Product service use case tests
             ├── domain/             # Product behavior tests
             └── infrastructure/     # Repository tests
 ```
@@ -124,14 +125,12 @@ Planned technologies include relational and document databases, caching, event s
 
 ## Contribution workflow
 
-The repository is currently a local project and Git has not yet been initialized. The intended GitFlow-lite convention is:
+The repository uses a lightweight GitFlow convention:
 
 - `main` contains stable, reviewed snapshots.
 - `develop` is the integration branch.
 - `feature/<short-topic>` branches contain focused changes and merge into `develop` through a Pull Request.
 - `release/<version>` and `hotfix/<short-topic>` are reserved for release preparation and urgent fixes.
-
-The initial repository publication will capture the existing project as a single baseline on `develop`; `main` will then be created as the stable branch. A remote URL is required before publishing.
 
 For subsequent changes:
 
@@ -167,6 +166,7 @@ El proyecto está preparado para evolucionar hacia una plataforma de servicios p
 - Aumentar y reducir existencias validando cantidades y disponibilidad.
 - Identificar productos cuyo stock está en el mínimo configurado o por debajo.
 - Ejecutar pruebas unitarias del modelo de dominio y del repositorio en memoria.
+- Probar los casos de uso de `ProductService` con dependencias simuladas mediante Mockito.
 
 ### Tecnologías actuales
 
@@ -189,6 +189,6 @@ mvn -pl station-service -am package
 
 Para ejecutar el flujo de ejemplo, abre el proyecto Maven en IntelliJ IDEA y ejecuta `com.texaco.station.Main`. El paquete actual no está configurado como un JAR ejecutable independiente.
 
-La arquitectura, el flujo de producto, la estructura del proyecto y la hoja de ruta se muestran en los diagramas de la sección [Overview](#overview). El flujo propuesto usa `main` para versiones estables, `develop` para integración y ramas `feature/<tema>` para cambios concretos. El estado actual se publicará inicialmente como una línea base completa en `develop`; se necesita la URL remota de GitHub para publicarlo.
+La arquitectura, el flujo de producto, la estructura del proyecto y la hoja de ruta se muestran en los diagramas de la sección [Overview](#overview). El flujo Git usa `main` para versiones estables, `develop` para integración y ramas `feature/<tema>` para cambios concretos.
 
 Las integraciones con API REST, OpenAPI/Swagger, PostgreSQL, RLS, autenticación, Docker, Redis, Kafka, MongoDB, notificaciones y React Native forman parte de la hoja de ruta y aún no están implementadas.
