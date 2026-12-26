@@ -43,7 +43,7 @@ The application service coordinates use cases through the `ProductRepository` co
 | --- | --- |
 | Language | Java 17 |
 | Build | Maven multi-module project |
-| Tests | JUnit Jupiter 5, Mockito available for test doubles |
+| Tests and coverage | JUnit Jupiter 5, Mockito 5, JaCoCo |
 | Persistence | In-memory repository |
 | Entry point | Java console application |
 
@@ -61,9 +61,10 @@ The `.sdkmanrc` file selects the project's Java 17 distribution when SDKMAN envi
 ### Build and verify
 
 ```bash
-mvn clean test
-mvn -pl station-service -am package
+mvn clean verify
 ```
+
+`verify` runs the unit tests, generates JaCoCo reports, and enforces minimum coverage of 90% for lines and 85% for branches. Reports are written to `station-service/target/site/jacoco/` in HTML, XML, and CSV formats. The console `Main` class is excluded from the coverage thresholds.
 
 To run the sample workflow, open the Maven project in IntelliJ IDEA and run `com.texaco.station.Main`. The current package is not configured as a standalone executable JAR.
 
@@ -174,7 +175,7 @@ El proyecto está preparado para evolucionar hacia una plataforma de servicios p
 | --- | --- |
 | Lenguaje | Java 17 |
 | Construcción | Proyecto Maven multimódulo |
-| Pruebas | JUnit Jupiter 5; Mockito disponible para dobles de prueba |
+| Pruebas y cobertura | JUnit Jupiter 5, Mockito 5 y JaCoCo |
 | Persistencia | Repositorio en memoria |
 | Entrada | Aplicación de consola Java |
 
@@ -183,9 +184,10 @@ El proyecto está preparado para evolucionar hacia una plataforma de servicios p
 Se requiere JDK 17 y Apache Maven. IntelliJ IDEA y SDKMAN son opcionales. El archivo `.sdkmanrc` selecciona la distribución Java 17 del proyecto cuando la integración automática de SDKMAN está habilitada y esa versión ya está instalada.
 
 ```bash
-mvn clean test
-mvn -pl station-service -am package
+mvn clean verify
 ```
+
+La fase `verify` ejecuta las pruebas unitarias, genera los informes de JaCoCo y valida una cobertura mínima del 90% de líneas y del 85% de ramas. Los informes HTML, XML y CSV quedan en `station-service/target/site/jacoco/`. La clase de consola `Main` se excluye de los umbrales de cobertura.
 
 Para ejecutar el flujo de ejemplo, abre el proyecto Maven en IntelliJ IDEA y ejecuta `com.texaco.station.Main`. El paquete actual no está configurado como un JAR ejecutable independiente.
 
