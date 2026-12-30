@@ -44,7 +44,8 @@ The application service coordinates use cases through the `ProductRepository` co
 | Language | Java 17 |
 | Build | Maven multi-module project |
 | Tests and coverage | JUnit Jupiter 5, Mockito 5, JaCoCo |
-| Persistence | In-memory repository |
+| Application persistence | In-memory repository |
+| Local infrastructure | PostgreSQL 17 via Docker Compose |
 | Entry point | Java console application |
 
 ## Getting started
@@ -53,6 +54,7 @@ The application service coordinates use cases through the `ProductRepository` co
 
 - JDK 17
 - Apache Maven
+- Docker Engine with the Docker Compose plugin (for local PostgreSQL)
 - IntelliJ IDEA (recommended, optional)
 - SDKMAN (optional, for selecting the project JDK)
 
@@ -67,6 +69,18 @@ mvn clean verify
 `verify` runs the unit tests, generates JaCoCo reports, and enforces minimum coverage of 90% for lines and 85% for branches. Reports are written to `station-service/target/site/jacoco/` in HTML, XML, and CSV formats. The console `Main` class is excluded from the coverage thresholds.
 
 To run the sample workflow, open the Maven project in IntelliJ IDEA and run `com.texaco.station.Main`. The current package is not configured as a standalone executable JAR.
+
+### Start local PostgreSQL
+
+The Compose configuration starts PostgreSQL 17 for local development. The Java application still uses the in-memory repository; it does not connect to PostgreSQL yet.
+
+```bash
+cp .env.example .env
+docker compose up -d
+docker compose ps
+```
+
+The database is exposed on `127.0.0.1` using the port and credentials in `.env`. Change the example password for your local environment before starting the container. The named `postgres_data` volume keeps database files across container restarts. Stop the service with `docker compose down`; removing the volume with `docker compose down --volumes` also deletes the local database data.
 
 ## Project layout
 
@@ -176,7 +190,8 @@ El proyecto está preparado para evolucionar hacia una plataforma de servicios p
 | Lenguaje | Java 17 |
 | Construcción | Proyecto Maven multimódulo |
 | Pruebas y cobertura | JUnit Jupiter 5, Mockito 5 y JaCoCo |
-| Persistencia | Repositorio en memoria |
+| Persistencia de la aplicación | Repositorio en memoria |
+| Infraestructura local | PostgreSQL 17 con Docker Compose |
 | Entrada | Aplicación de consola Java |
 
 ### Requisitos y ejecución
@@ -190,6 +205,18 @@ mvn clean verify
 La fase `verify` ejecuta las pruebas unitarias, genera los informes de JaCoCo y valida una cobertura mínima del 90% de líneas y del 85% de ramas. Los informes HTML, XML y CSV quedan en `station-service/target/site/jacoco/`. La clase de consola `Main` se excluye de los umbrales de cobertura.
 
 Para ejecutar el flujo de ejemplo, abre el proyecto Maven en IntelliJ IDEA y ejecuta `com.texaco.station.Main`. El paquete actual no está configurado como un JAR ejecutable independiente.
+
+### Iniciar PostgreSQL local
+
+La configuración de Compose inicia PostgreSQL 17 para desarrollo local. La aplicación Java todavía usa el repositorio en memoria; aún no se conecta a PostgreSQL.
+
+```bash
+cp .env.example .env
+docker compose up -d
+docker compose ps
+```
+
+La base de datos queda expuesta en `127.0.0.1`, con el puerto y las credenciales definidos en `.env`. Cambia la contraseña de ejemplo para tu entorno local antes de iniciar el contenedor. El volumen nombrado `postgres_data` conserva los archivos entre reinicios. Detén el servicio con `docker compose down`; `docker compose down --volumes` también elimina los datos locales de la base de datos.
 
 La arquitectura, el flujo de producto, la estructura del proyecto y la hoja de ruta se muestran en los diagramas de la sección [Overview](#overview). El flujo Git usa `main` para versiones estables, `develop` para integración y ramas `feature/<tema>` para cambios concretos.
 
